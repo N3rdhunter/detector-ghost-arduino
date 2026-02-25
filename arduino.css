@@ -1,0 +1,53 @@
+int pE[] = {2, 3, 4, 5, 6};
+int pF[] = {8, 9, 10, 11, 12};
+float brilhoLeds[5] = {0, 0, 0, 0, 0}; 
+
+// --- O SEGREDO DA CALIBRAÇÃO ---
+int sensibilidade = 60;  // Volte para 60 (mais sensível que 250)
+int travaDeRuido = 5;    // Trava bem baixinha para pegar o sinal no ar
+
+void setup() {
+  Serial.begin(115200);
+  for (int i = 0; i < 5; i++) {
+    pinMode(pE[i], OUTPUT);
+    pinMode(pF[i], OUTPUT);
+  }
+}
+
+void loop() {
+  // Fazemos várias leituras rápidas para pegar a oscilação do ar
+  long total = 0;
+  for(int i=0; i<50; i++) {
+    total += analogRead(A0);
+  }
+  int media = total / 50;
+  
+  static int ultimaMedia = 0;
+  int variacao = abs(media - ultimaMedia);
+  ultimaMedia = media;
+
+  int nivel = 0;
+  if (variacao > travaDeRuido) {
+    // Mapeia a variação para os LEDs
+    nivel = map(variacao, travaDeRuido, sensibilidade, 0, 5);
+    nivel = constrain(nivel, 0, 5);
+  }
+
+  // --- LOGICA DOS LEDS ---
+  for (int i = 0; i < 5; i++) {
+    if (i < nivel) brilhoLeds[i] = 255;
+    else brilhoLeds[i] *= 0.90; // Efeito de rastro
+
+    int v = (int)brilhoLeds[i];
+    if (v < 2) v = 0;
+
+    // Fileira E e F
+    if (pE[i] == 3 || pE[i] == 5 || pE[i] == 6) analogWrite(pE[i], v);
+    else digitalWrite(pE[i], v > 100 ? HIGH : LOW);
+    
+    if (pF[i] == 9 || pF[i] == 10 || pF[i] == 11) analogWrite(pF[i], v);
+    else digitalWrite(pF[i], v > 100 ? HIGH : LOW);
+  }
+  
+  delay(10);
+}
